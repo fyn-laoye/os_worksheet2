@@ -20,7 +20,7 @@ We used a linker script called `link.ld` to make sure our kernel starts loading 
 
 Finally, we used GRUB and its configuration file menu.lst, which tells GRUB where the kernel is located. We then used genisoimage to convert the files into a bootable ISO image called os.iso, which is then loaded into QEMU to run and test our operating system in the emulator.
 # Screenshot 
- File name: os_worksheet2/screenshots/task1_qemu.png
+ File name: ![Task 1 QEMU Output](./screenshots/task1_qemu.png)
 # Code Snippet
 ## Multi-Header and Magic Number
 MAGIC_NUMBER equ 0x1BADB002     ; Multiboot magic number constant
@@ -72,7 +72,7 @@ SECTIONS {
 # TASK 2 - Calling C Functions from Assembly
 In task 2, we implemented three functions and the kernel can now call C functions from Assembly code. `sum_of_three`, `addition`,`average` were the functions created to demonstrate how Assembly and C work together. And we cannot execute until we manually allocate space in RAM and initialize stack pointers.We then updated our Makefile to support the new file structure and modified loader.asm so that it could transfer control from Assembly to our C code. Which allows to combine language and test the C functions implemented are working correctly.
 # Screenshot
- File name: os_worksheet2/screenshots/task2_qemu.png
+  ![Task 2 QEMU Output](./screenshots/task2_qemu.png)
 # Code Snippet
 ## C Stack Allocation and Function Call
 
@@ -111,7 +111,7 @@ int calc_average(int a, int b, int c) {
 # TASK 3 - Frame Buffer Display Driver
 This task was mainly about implementing basic I/O (Input/Output) so that our operating system could display text and interact with the hardware. We started by implementing a framebuffer driver, which allows us to output text directly to the screen by writing data to a specific memory address, in this case, `0x000B8000`. We also implemented a function to move the cursor around the screen using `x` and `y` coordinates, allowing us to choose where text should appear. We used a mode called `Curses mode`, which displays the virtual machine's (QEMU) screen directly inside the terminal window using text characters instead of opening a separate graphical window.
 # Screenshot 
- File name: os_worksheet2/screenshots/task3_qemu.png
+ ![Task 3 QEMU Output](./screenshots/task3_qemu.png)
 ## Frame Buffer Header 
 #ifndef FRAMEBUFFER_H
 #define FRAMEBUFFER_H
