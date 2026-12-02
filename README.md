@@ -205,3 +205,14 @@ while (1) {
         while (1);
     }
 }
+### Additional Features Implemented
+
+#### Command History
+* **History Buffer:** Stores recently entered shell commands in an in-memory history buffer (`history_init`, `history_add`, `history_print`).
+* **Shell Integration:** Logs non-empty commands from the `myos>` prompt and displays them when running `history`.
+
+#### Automatic Vertical Scrolling
+* **Screen Overflow Handling:** Added `fb_scroll()` in `drivers/framebuffer.c` to shift rows `1–24` up into rows `0–23` and clear row `24` when output reaches the bottom of the 80x25 VGA display.
+Screenshots: ![Interactive shell and command history output](screenshots/shell_history.png)
+* **Continuous Shell Output:** Keeps the `myos>` prompt and new input accessible without overflowing off the bottom of the screen.
+Screenshots: ![Interactive shell and command history output](/Autoscroll_qemu.png)
