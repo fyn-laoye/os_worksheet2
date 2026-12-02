@@ -16,8 +16,6 @@ Starting an operating system from scratch means that it lacks many of the featur
 We used a linker script called `link.ld` to make sure our kernel starts loading at the 1 MB memory address (`0x00100000`). This is because the lower memory area is reserved for other important system processes and hardware, such as the BIOS, GRUB and memory-mapped I/O.
 
 Finally, we used GRUB and its configuration file menu.lst, which tells GRUB where the kernel is located. We then used genisoimage to convert the files into a bootable ISO image called os.iso, which is then loaded into QEMU to run and test our operating system in the emulator.
-# Screenshot 
- File name: ![Task 1 QEMU Output](./screenshots/task1_qemu.png)
 # Code Snippet
 ## Multi-Header and Magic Number
 MAGIC_NUMBER equ 0x1BADB002     ; Multiboot magic number constant
@@ -66,6 +64,8 @@ SECTIONS {
         *(COMMON)
         *(.bss)
     }
+    # Screenshot 
+ File name: ![Task 1 QEMU Output](./screenshots/task1_qemu.png)
 # TASK 2 - Calling C Functions from Assembly
 In task 2, we implemented three functions and the kernel can now call C functions from Assembly code. `sum_of_three`, `addition`,`average` were the functions created to demonstrate how Assembly and C work together. And we cannot execute until we manually allocate space in RAM and initialize stack pointers.We then updated our Makefile to support the new file structure and modified loader.asm so that it could transfer control from Assembly to our C code. Which allows to combine language and test the C functions implemented are working correctly.
 # Screenshot
