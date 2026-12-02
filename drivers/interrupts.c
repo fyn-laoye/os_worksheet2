@@ -55,6 +55,8 @@ void interrupts_install_idt(void) {
 void keyboard_handler(void) {
     u8int scancode = keyboard_read_scan_code();
 
+    keyboard_update_shift(scancode);
+
     if (!(scancode & 0x80)) {
         char c = keyboard_scan_code_to_ascii(scancode);
         if (c != 0) {

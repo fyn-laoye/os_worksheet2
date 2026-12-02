@@ -32,10 +32,10 @@ void fb_clear(void) {
     fb_move_cursor(0, 0);
 }
 
-/* Scroll the screen up by 1 row when row 25 is reached */
+/* Scroll screen up by 1 row when reaching row 25 */
 static void fb_scroll(void) {
     if (cursor_y >= FB_HEIGHT) {
-        // Shift rows 1-24 up to rows 0-23
+        // Move rows 1-24 up to rows 0-23
         for (int row = 1; row < FB_HEIGHT; row++) {
             for (int col = 0; col < FB_WIDTH; col++) {
                 int src_idx = (row * FB_WIDTH + col) * 2;
@@ -45,14 +45,13 @@ static void fb_scroll(void) {
             }
         }
 
-        // Clear the bottom row (row 24)
+        // Clear row 24
         for (int col = 0; col < FB_WIDTH; col++) {
             int idx = ((FB_HEIGHT - 1) * FB_WIDTH + col) * 2;
             fb[idx]     = ' ';
             fb[idx + 1] = FB_COLOR_GREEN_ON_BLACK;
         }
 
-        // Set cursor to start of bottom row
         cursor_y = FB_HEIGHT - 1;
     }
 }
@@ -88,7 +87,6 @@ void fb_write_str(const char *buf) {
             }
         }
         
-        // Trigger scroll if we hit row 25
         fb_scroll();
     }
     fb_move_cursor(cursor_x, cursor_y);
