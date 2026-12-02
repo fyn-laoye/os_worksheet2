@@ -1,0 +1,210 @@
+Student Name: Fiyinfoluwa Laoye
+
+Student ID: 25024759
+
+Module: Operating Systems
+
+Architecture: x86 (32-bit)
+S
+Toolchain: NASM, GNU LD, GNU Make, GRUB Legacy, QEMU
+
+# Overview 
+This worksheet is about developing a Tiny Operating System that boots the
+machine from scratch, which will require us to boot the machine via a boot loader, which occurs automatically with an OS already installed.
+ 
+#  Task 1 - Starting a Tiny OS (Linker Setup)
+
+Starting an operating system from scratch means that it lacks many of the features we had available when working with NASM Assembly and C. Since there is no stack or C runtime environment available at boot time, we use Assembly to create the starting point for our kernel. We also added a Multiboot header containing specific values, including a magic number, which GRUB uses to recognise and load our kernel.
+
+We used a linker script called `link.ld` to make sure our kernel starts loading at the 1 MB memory address (`0x00100000`). This is because the lower memory area is reserved for other important system processes and hardware, such as the BIOS, GRUB and memory-mapped I/O.
+
+Finally, we used GRUB and its configuration file menu.lst, which tells GRUB where the kernel is located. We then used genisoimage to convert the files into a bootable ISO image called os.iso, which is then loaded into QEMU to run and test our operating system in the emulator.
+# Screenshot 
+ File name: os_worksheet2/screenshots/task1_qemu.png
+# Code Snippet
+## Multi-Header and Magic Number
+MAGIC_NUMBER equ 0x1BADB002     ; Multiboot magic number constant
+FLAGS        equ 0x0            ; Multiboot flags
+CHECKSUM     equ -MAGIC_NUMBER  ; Checksum
+
+KERNEL_STACK_SIZE equ 4096      ; Reserve 4 KB space for C stack
+
+section .text
+align 4
+    dd MAGIC_NUMBER
+    dd FLAGS
+    dd CHECKSUM
+
+loader:
+    mov esp, kernel_stack + KERNEL_STACK_SIZE   ; Set stack pointer to top of stack space
+
+    call kmain                                  ; Call C kmain function
+
+.loop:
+    jmp .loop                                   ; Loop forever after returning from C
+
+## Linker Script Memory Allocation
+ENTRY (loader)                  /* Execution entry point */
+
+SECTIONS {
+    . = 0x00100000;             /* Load kernel at 1 MB */
+
+    .text ALIGN (0x1000) :      /* Align at 4 KB */
+    {
+        *(.text)
+    }
+
+    .rodata ALIGN (0x1000) :    /* Read-only data */
+    {
+        *(.rodata*)
+    }
+
+    .data ALIGN (0x1000) :      /* Initialized data */
+    {
+        *(.data)
+    }
+
+    .bss ALIGN (0x1000) :       /* Uninitialized data */
+    {
+        *(COMMON)
+        *(.bss)
+    }
+# TASK 2 - Calling C Functions from Assembly
+In task 2, we implemented three functions and the kernel can now call C functions from Assembly code. `sum_of_three`, `addition`,`average` were the functions created to demonstrate how Assembly and C work together. And we cannot execute until we manually allocate space in RAM and initialize stack pointers.We then updated our Makefile to support the new file structure and modified loader.asm so that it could transfer control from Assembly to our C code. Which allows to combine language and test the C functions implemented are working correctly.
+# Screenshot
+ File name: os_worksheet2/screenshots/task2_qemu.png
+# Code Snippet
+## C Stack Allocation and Function Call
+
+KERNEL_STACK_SIZE equ 4096      ; Reserve 4 KB space for C stack
+
+section .text
+align 4
+    dd MAGIC_NUMBER
+    dd FLAGS
+    dd CHECKSUM
+
+loader:
+    mov esp, kernel_stack + KERNEL_STACK_SIZE   ; Set stack pointer to top of stack space
+
+    call kmain                                  ; Call C kmain function
+
+.loop:
+    jmp .loop                                   ; Loop forever after returning from C
+
+section .bss
+align 4
+kernel_stack:
+    resb KERNEL_STACK_SIZE                      ; Reserve 4096 bytes for stack
+## Functions 
+int sum_of_three(int arg1, int arg2, int arg3) {
+    return arg1 + arg2 + arg3;
+}
+
+int calc_addition(int a, int b) {
+    return a + b;
+}
+
+int calc_average(int a, int b, int c) {
+    return (a + b + c) / 3;
+}
+# TASK 3 - Frame Buffer Display Driver
+This task was mainly about implementing basic I/O (Input/Output) so that our operating system could display text and interact with the hardware. We started by implementing a framebuffer driver, which allows us to output text directly to the screen by writing data to a specific memory address, in this case, `0x000B8000`. We also implemented a function to move the cursor around the screen using `x` and `y` coordinates, allowing us to choose where text should appear. We used a mode called `Curses mode`, which displays the virtual machine's (QEMU) screen directly inside the terminal window using text characters instead of opening a separate graphical window.
+# Screenshot 
+ File name: os_worksheet2/screenshots/task3_qemu.png
+## Frame Buffer Header 
+#ifndef FRAMEBUFFER_H
+#define FRAMEBUFFER_H
+
+#define FB_BLACK         0
+#define FB_GREEN         2
+#define FB_WHITE         15
+
+void fb_write_cell(unsigned int i, char c, unsigned char fg, unsigned char bg);
+void fb_move_cursor(unsigned short x, unsigned short y);
+void fb_clear(void);
+void fb_write_str(const char *str);
+
+#endif
+
+##  2D Positioning & Test Function
+void test_kernel_functionality(void) {
+    // 1. Clear Screen & Reset Cursor
+    fb_clear();
+    fb_move_cursor(0, 0);
+
+    fb_write_str("=========================================\n");
+    fb_write_str("   Tiny OS - Task 2 & Task 3 Test  \n");
+    fb_write_str("=========================================\n\n");
+
+    // 2. Test 2D Cursor Positioning at Column 5, Row 12
+    fb_write_str("[Task 3 Test] Moving cursor to Column 5, Row 12...\n");
+    fb_move_cursor(5, 12);
+    fb_write_str("-> Framebuffer 2D API Position Test Passed at (5, 12)!\n\n");
+}
+QEMU Curses 
+run: $(ISO)
+	qemu-system-i386 -display curses -monitor telnet::45454,server,nowait -serial mon:stdio -boot d -cdrom $(ISO) -m 32 -d cpu -D logQ.txt
+
+  ----------------------------------------------------------------------------------------
+  ## PART 2
+
+  In Part 2, we implemented the code that allows the user to receive keyboard input and interact with the operating system. We implemented hardware interrupts, which basically mean that the CPU temporarily pauses what it is currently doing to handle an event that requires attention. We set up an IDT (Interrupt Descriptor Table), containing 256 entries to manage these interrupts and used the `lidt` instruction to load it. We also remapped the PIC so that hardware interrupts would not conflict with the CPU's built-in exceptions.
+
+The process in simpler terms goes as follows. When a key is pressed, an electrical signal is sent to the Programmable Interrupt Controller (PIC). The PIC then forwards the signal to the CPU as Interrupt 33. The CPU pauses its current execution, checks the Interrupt Descriptor Table for entry 33 and jumps to our assembly wrapper. The assembly wrapper then saves the register state and calls the C handler, which reads the raw keyboard scan code, converts it into a character and stores it in a circular ring buffer.
+
+Finally, we created a simple interactive shell called `myos>`which allows the user to enter commands such as `help`, `version`, `test`, `clear` and `shutdown`. We updated our `Makefile` to compile and link all the new assembly and C files into our kernel. At this point, we could boot the updated `os.iso` in QEMU Curses mode and test all the functionality.
+
+## Screenshot
+
+
+ ## IDT Gate Setup & PIC Remapping (interrupts.c)
+void interrupts_install_idt(void) {
+    /* 1. Remap 8259 PIC so IRQs 0-15 use vectors 32-47 */
+    pic_remap(0x20, 0x28);
+
+    /* 2. Set up Keyboard Interrupt Gate (Vector 33) */
+    idt_set_gate(33, (unsigned int)interrupt_handler_33, 0x08, 0x8E);
+
+    /* 3. Load IDT pointer into CPU using lidt assembly instruction */
+    idt_load((unsigned int)&idt_ptr);
+}
+## Keyboard Handler & Port I/O Read
+void keyboard_handler(void) {
+    /* Read raw keyboard scan code from I/O Port 0x60 */
+    unsigned char scancode = inb(0x60);
+
+    /* Process keypress make-codes (scancode < 0x80) */
+    if (scancode < 128) {
+        char c = scancode_to_ascii[scancode];
+        if (c != 0) {
+            kb_buffer_write(c); /* Store in ring buffer */
+        }
+    }
+
+    /* Send End of Interrupt (EOI) to Master PIC */
+    outb(0x20, 0x20);
+}
+## Interactive Shell Command Loop
+/* Interactive Command Shell Loop */
+while (1) {
+    fb_write_str("myos> ");
+    readline(line_buf, sizeof(line_buf));
+
+    if (line_buf[0] == '\0') continue;
+
+    if (strcmp(line_buf, "help") == 0) {
+        fb_write_str("Available commands: help, version, test, clear, shutdown\n");
+    } else if (strcmp(line_buf, "version") == 0) {
+        fb_write_str("Tiny OS Version 1.0 (x86 Bare-Metal)\n");
+    } else if (strcmp(line_buf, "test") == 0) {
+        test_kernel_functionality();
+    } else if (strcmp(line_buf, "clear") == 0) {
+        fb_clear();
+        fb_move_cursor(0, 0);
+    } else if (strcmp(line_buf, "shutdown") == 0) {
+        fb_write_str("System shutting down. Safe to turn off machine.\n");
+        disable_hardware_interrupts();
+        while (1);
+    }
+}

@@ -1,0 +1,6 @@
+.vscode/
+*.o
+*.elf
+*.iso
+iso/boot/kernel.elf
+logQ.txt
