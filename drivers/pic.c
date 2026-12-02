@@ -1,32 +1,29 @@
 #include "pic.h"
 #include "io.h"
 
+#define PIC1_COMMAND 0x20
+#define PIC1_DATA    0x21
+#define PIC2_COMMAND 0xA0
+#define PIC2_DATA    0xA1
+
 void pic_remap(s32int offset1, s32int offset2) {
-    u8int a1 = inb(PIC_1_DATA_PORT);
-    u8int a2 = inb(PIC_2_DATA_PORT);
+    // ICW1: Initialize PICs
+    outb(PIC1_COMMAND, 0x11);
+    outb(PIC2_COMMAND, 0x11);
 
-    outb(PIC_1_COMMAND_PORT, 0x11);
-    outb(PIC_2_COMMAND_PORT, 0x11);
+    // ICW2: Vector offsets (0x20 = 32, 0x28 = 40)
+    outb(PIC1_DATA, offset1);
+    outb(PIC2_DATA, offset2);
 
-    outb(PIC_1_DATA_PORT, offset1);
-    outb(PIC_2_DATA_PORT, offset2);
+    // ICW3: Cascading setup
+    outb(PIC1_DATA, 0x04);
+    outb(PIC2_DATA, 0x02);
 
-    outb(PIC_1_DATA_PORT, 0x04);
-    outb(PIC_2_DATA_PORT, 0x02);
+    // ICW4: 8086 mode
+    outb(PIC1_DATA, 0x01);
+    outb(PIC2_DATA, 0x01);
 
-    outb(PIC_1_DATA_PORT, 0x01);
-    outb(PIC_2_DATA_PORT, 0x01);
-
-    outb(PIC_1_DATA_PORT, a1);
-    outb(PIC_2_DATA_PORT, a2);
-}
-
-void pic_acknowledge(u32int interrupt) {
-    if (interrupt < PIC_1_OFFSET || interrupt > (PIC_2_OFFSET + 7)) {
-        return;
-    }
-    if (interrupt >= PIC_2_OFFSET) {
-        outb(PIC_2_COMMAND_PORT, PIC_ACKNOWLEDGE);
-    }
-    outb(PIC_1_COMMAND_PORT, PIC_ACKNOWLEDGE);
+    // Unmask IRQ1 (Keyboard bit 1 = 0 -> 0xFD)
+    outb(PIC1_DATA, 0xFD);
+    outb(PIC2_DATA, 0xFF);
 }

@@ -1,93 +1,106 @@
 #include "interrupts.h"
 #include "pic.h"
 #include "io.h"
-#include "framebuffer.h"
 #include "keyboard.h"
+#include "framebuffer.h"
 
-#define INTERRUPTS_KEYBOARD 33
-#define INPUT_BUFFER_SIZE 256
+struct idt_entry {
+    u16int base_low;
+    u16int sel;
+    u8int  always0;
+    u8int  flags;
+    u16int base_high;
+} __attribute__((packed));
 
-static u8int input_buffer[INPUT_BUFFER_SIZE];
-static u32int buffer_head = 0;
-static u32int buffer_tail = 0;
+struct idt_ptr {
+    u16int limit;
+    u32int base;
+} __attribute__((packed));
 
-struct IDTDescriptor idt_descriptors[256];
-struct IDT idt;
+static struct idt_entry idt[256];
+static struct idt_ptr idtp;
 
-void default_interrupt_handler(void) {
-    pic_acknowledge(32);
-}
+extern void load_idt(u32int);
+extern void interrupt_handler_33(void);
 
-void interrupts_init_descriptor(s32int index, u32int address) {
-    idt_descriptors[index].offset_low = (address & 0xFFFF);
-    idt_descriptors[index].segment_selector = 0x08;
-    idt_descriptors[index].reserved = 0x00;
-    idt_descriptors[index].type_and_attr = 0x8E;
-    idt_descriptors[index].offset_high = (address >> 16) & 0xFFFF;
-}
+#define KB_BUF_SIZE 256
+static volatile char kb_buf[KB_BUF_SIZE];
+static volatile int kb_head = 0;
+static volatile int kb_tail = 0;
 
 void interrupts_install_idt(void) {
+    idtp.limit = (sizeof(struct idt_entry) * 256) - 1;
+    idtp.base = (u32int)&idt;
+
     for (int i = 0; i < 256; i++) {
-        interrupts_init_descriptor(i, (u32int)default_interrupt_handler);
+        idt[i].base_low = 0;
+        idt[i].sel = 0;
+        idt[i].always0 = 0;
+        idt[i].flags = 0;
+        idt[i].base_high = 0;
     }
 
-    interrupts_init_descriptor(INTERRUPTS_KEYBOARD, (u32int)interrupt_handler_33);
+    pic_remap(0x20, 0x28);
 
-    idt.address = (u32int)&idt_descriptors;
-    idt.size = (sizeof(struct IDTDescriptor) * 256) - 1;
+    u32int base = (u32int)interrupt_handler_33;
+    idt[33].base_low = base & 0xFFFF;
+    idt[33].sel = 0x08;
+    idt[33].always0 = 0;
+    idt[33].flags = 0x8E;
+    idt[33].base_high = (base >> 16) & 0xFFFF;
 
-    load_idt((u32int)&idt);
+    load_idt((u32int)&idtp);
+}
 
-    pic_remap(PIC_1_OFFSET, PIC_2_OFFSET);
-    outb(0x21, 0xFD);
-    outb(0xA1, 0xFF);
+void keyboard_handler(void) {
+    u8int scancode = keyboard_read_scan_code();
+
+    if (!(scancode & 0x80)) {
+        char c = keyboard_scan_code_to_ascii(scancode);
+        if (c != 0) {
+            int next = (kb_head + 1) % KB_BUF_SIZE;
+            if (next != kb_tail) {
+                kb_buf[kb_head] = c;
+                kb_head = next;
+            }
+        }
+    }
+
+    outb(0x20, 0x20);
+}
+
+void interrupt_handler(struct cpu_state cpu, u32int interrupt, struct stack_state stack) {
+    (void)cpu;
+    (void)interrupt;
+    (void)stack;
 }
 
 char getc(void) {
-    if (buffer_head == buffer_tail) {
-        return 0;
+    while (kb_head == kb_tail) {
+        // Wait for IRQ1 hardware interrupt
     }
-    char c = input_buffer[buffer_tail];
-    buffer_tail = (buffer_tail + 1) % INPUT_BUFFER_SIZE;
+    char c = kb_buf[kb_tail];
+    kb_tail = (kb_tail + 1) % KB_BUF_SIZE;
     return c;
 }
 
 void readline(char *buf, u32int max_size) {
-    u32int count = 0;
-    while (count < max_size - 1) {
+    u32int idx = 0;
+    while (idx < max_size - 1) {
         char c = getc();
-        if (c == 0) continue;
-
-        if (c == '\b') {
-            if (count > 0) {
-                count--;
-                fb_backspace();
-            }
-        } else if (c == '\n') {
+        if (c == '\n') {
             fb_write_str("\n");
             break;
-        } else {
-            buf[count++] = c;
-            char temp[2] = {c, '\0'};
-            fb_write_str(temp);
-        }
-    }
-    buf[count] = '\0';
-}
-
-void interrupt_handler(__attribute__((unused)) struct cpu_state cpu, u32int interrupt, __attribute__((unused)) struct stack_state stack) {
-    if (interrupt == INTERRUPTS_KEYBOARD) {
-        while (inb(0x64) & 1) {
-            u8int scancode = keyboard_read_scan_code();
-            u8int ascii = keyboard_scan_code_to_ascii(scancode);
-            if (ascii != 0) {
-                u32int next_head = (buffer_head + 1) % INPUT_BUFFER_SIZE;
-                if (next_head != buffer_tail) {
-                    input_buffer[buffer_head] = ascii;
-                    buffer_head = next_head;
-                }
+        } else if (c == '\b') {
+            if (idx > 0) {
+                idx--;
+                fb_write_str("\b \b");
             }
+        } else if (c >= 32 && c <= 126) {
+            buf[idx++] = c;
+            char str[2] = {c, '\0'};
+            fb_write_str(str);
         }
-        pic_acknowledge(interrupt);
     }
+    buf[idx] = '\0';
 }
