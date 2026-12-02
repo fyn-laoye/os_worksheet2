@@ -1,12 +1,9 @@
-Student Name: Fiyinfoluwa Laoye
-
-Student ID: 25024759
-
-Module: Operating Systems
-
-Architecture: x86 (32-bit)
-S
-Toolchain: NASM, GNU LD, GNU Make, GRUB Legacy, QEMU
+**Student Name:** Fiyinfoluwa Laoye<br>
+**Student ID:** 25024759<br>
+**Module:** UFCFWK-15-2 Operating Systems<br>
+**Collaborators:** None (Completed individually)<br>
+**Architecture:** x86 (32-bit)<br>
+**Toolchain:** NASM (Netwide Assembler), GCC (`-m32`), GNU Make
 
 # Overview 
 This worksheet is about developing a Tiny Operating System that boots the
